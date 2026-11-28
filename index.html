@@ -1,4 +1,58 @@
-<!DOCTYPE html>
+ctx.fillStyle = colors[b];
+ctx.fillRect(sx, sy, S, S);
+ctx.strokeStyle = '#00000022';
+ctx.strokeRect(sx + 0.5, sy + 0.5, S - 1, S - 1);
+}
+}
+// Отрисовка животных и монстров
+entities.forEach(ent => {
+const sx = ent.x - cam;
+if (ent.type === 'animal') {
+ctx.fillStyle = '#ff99aa';
+ctx.fillRect(sx, ent.y, ent.w, ent.h);
+ctx.fillStyle = '#000';
+ctx.fillRect(sx + (ent.vx >= 0 ? 22 : 4), ent.y + 5, 4, 4);
+} else {
+ctx.fillStyle = '#2e7d32';
+ctx.fillRect(sx, ent.y + 10, ent.w, ent.h - 10);
+ctx.fillStyle = '#4caf50';
+ctx.fillRect(sx + 3, ent.y, ent.w - 6, 12);
+ctx.fillStyle = '#ff0000';
+ctx.fillRect(sx + 7, ent.y + 4, 4, 4);
+ctx.fillRect(sx + 15, ent.y + 4, 4, 4);
+}
+// Здоровье моба
+ctx.fillStyle = '#000';
+ctx.fillRect(sx, ent.y - 9, ent.w, 5);
+ctx.fillStyle = ent.type === 'animal' ? '#00e676' : '#ff1744';
+ctx.fillRect(sx, ent.y - 9, ent.w * (ent.hp / ent.maxHp), 5);
+});
+// Игрок
+if (player.invuln % 6 < 3) {
+const px = player.x - cam;
+ctx.fillStyle = '#2563eb';
+ctx.fillRect(px, player.y + 12, player.w, player.h - 12);
+ctx.fillStyle = '#f7c59f';
+ctx.fillRect(px + 3, player.y, player.w - 6, 12);
+ctx.fillStyle = '#000';
+ctx.fillRect(px + (right ? 15 : 6), player.y + 4, 4, 4);
+}
+// Полоска жизней игрока
+ctx.fillStyle = '#000000aa';
+ctx.fillRect(14, 14, 184, 28);
+ctx.fillStyle = '#e53935';
+ctx.fillRect(16, 16, 180 * Math.max(0, player.hp / player.maxHp), 24);
+ctx.fillStyle = '#fff';
+ctx.font = 'bold 16px system-ui';
+ctx.fillText(❤️ Жизни: ${player.hp}, 24, 34);
+}
+function loop() {
+update();
+draw();
+requestAnimationFrame(loop);
+}
+loop();
+})();<!DOCTYPE html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
