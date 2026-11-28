@@ -101,4 +101,107 @@ function draw(){
 }
 function loop(){update();draw();requestAnimationFrame(loop)}loop();
 })();
+</script></body></html><!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Блочный мир</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#172033;color:#fff;font-family:system-ui,Arial;display:flex;justify-content:center;padding:clamp(6px,2vw,16px)}
+main{width:min(960px,100%)}h1{text-align:center;margin:0 0 8px}p{text-align:center;color:#cbd5e1;margin:0 0 12px}
+canvas{width:100%;height:auto;display:block;border:3px solid #334155;border-radius:12px;background:#8bd3ff;image-rendering:pixelated;touch-action:manipulation}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:12px 0}
+button{border:0;border-radius:10px;padding:11px 15px;background:#2563eb;color:white;font-weight:700;font-size:16px;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+button.active{outline:3px solid #facc15;background:#1e40af}.help{font-size:13px}
+@media(max-width:600px){main{width:100%}h1{font-size:22px}button{padding:12px 13px;font-size:15px}.row{gap:6px;margin:9px 0}p{font-size:14px}}
+</style>
+</head>
+<body><main>
+<h1>⛏️ Блочный мир</h1>
+<p>Мини-игра в стиле песочницы: копай блоки и строй свой мир!</p>
+<canvas id="c" width="800" height="440"></canvas>
+<div class="row">
+<button id="grass" class="active">🌿 Трава</button><button id="dirt">🟫 Земля</button><button id="stone">⬜ Камень</button>
+<button id="left">◀</button><button id="right">▶</button><button id="jump">⬆ Прыжок</button><button id="reset">↻ Новый мир</button>
+</div>
+<p class="help">На компьютере: A/D или ←/→ — ходить, W/↑/пробел — прыгать. ЛКМ — сломать блок, ПКМ — поставить выбранный блок. На телефоне нажимай кнопки движения и касайся блоков.</p>
+</main>
+<script>
+(()=>{
+const c=document.getElementById('c'),ctx=c.getContext('2d'),S=40,cols=80,rows=11;
+const colors={grass:'#55b94b',dirt:'#94603b',stone:'#87909b',wood:'#8b5a2b',leaf:'#2d8c45'};
+let world,player,cam,selected='grass',left=false,right=false;
+function makeWorld(){
+ world=Array.from({length:cols},(_,x)=>Array.from({length:rows},(_,y)=>{
+   const ground=6+Math.floor(Math.sin(x*.28)*1.4+Math.sin(x*.09)*1.5);
+   if(y<ground)return null;if(y===ground)return 'grass';if(y<ground+3)return 'dirt';return 'stone';
+ }));
+ // A few simple trees
+ for(let x of [8,17,29,43,57,68]){
+  let g=world[x].findIndex(v=>v!==null);if(g<2)continue;
+  for(let y=g-1;y>=g-3;y--)if(y>=0)world[x][y]='wood';
+  for(let dx=-2;dx<=2;dx++)for(let dy=-5;dy<=-3;dy++){
+   let xx=x+dx,yy=g+dy;if(xx>=0&&xx<cols&&yy>=0&&yy<rows&&world[xx][yy]===null)world[xx][yy]='leaf';
+  }
+ }
+ player={x:120,y:130,w:26,h:34,vx:0,vy:0,ground:false};cam=0;
+}
+makeWorld();
+function blockAt(px,py){let x=Math.floor(px/S),y=Math.floor(py/S);return x>=0&&x<cols&&y>=0&&y<rows?world[x][y]:null}
+function solidAt(px,py){let x=Math.floor(px/S),y=Math.floor(py/S);return x<0||x>=cols||y>=rows||(y>=0&&world[x][y]!==null)}
+function jump(){if(player.ground){player.vy=-10.5;player.ground=false}}
+document.addEventListener('keydown',e=>{
+ if(['ArrowLeft','ArrowRight','ArrowUp',' '].includes(e.key))e.preventDefault();
+ if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')left=true;
+ if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')right=true;
+ if(e.key==='ArrowUp'||e.key==='w'||e.key==='W'||e.key===' ')jump();
+});
+document.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='A')left=false;if(e.key==='ArrowRight'||e.key==='d'||e.key==='D')right=false});
+function hold(id,dir){
+  const b=document.getElementById(id);
+  const setMoving=value=>{if(dir==='left')left=value;else if(dir==='right')right=value;};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture?.(e.pointerId);setMoving(true);});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>setMoving(false)));
+}
+hold('left','left');hold('right','right');
+document.getElementById('jump').addEventListener('pointerdown',e=>{e.preventDefault();jump()});
+['grass','dirt','stone'].forEach(t=>document.getElementById(t).onclick=()=>{selected=t;document.querySelectorAll('.row button').forEach(b=>b.classList.remove('active'));document.getElementById(t).classList.add('active')});
+document.getElementById('reset').onclick=makeWorld;
+function screenToWorld(e){const r=c.getBoundingClientRect();return {x:(e.clientX-r.left)*c.width/r.width+cam,y:(e.clientY-r.top)*c.height/r.height}}
+c.addEventListener('contextmenu',e=>e.preventDefault());
+c.addEventListener('pointerdown',e=>{
+ const p=screenToWorld(e),x=Math.floor(p.x/S),y=Math.floor(p.y/S);
+ if(x<0||x>=cols||y<0||y>=rows)return;
+ if(e.button===2||e.pointerType==='touch'&&e.shiftKey){
+  if(world[x][y]===null && !(player.x<x*S+S&&player.x+player.w>x*S&&player.y<y*S+S&&player.y+player.h>y*S))world[x][y]=selected;
+ }else if(world[x][y]!==null)world[x][y]=null;
+});
+function update(){
+ player.vx=(right?3.2:0)-(left?3.2:0);player.x+=player.vx;
+ if(player.vx>0&&solidAt(player.x+player.w,player.y+4)||player.vx>0&&solidAt(player.x+player.w,player.y+player.h-4))player.x=Math.floor((player.x+player.w)/S)*S-player.w-1;
+ if(player.vx<0&&(solidAt(player.x,player.y+4)||solidAt(player.x,player.y+player.h-4)))player.x=Math.floor(player.x/S)*S+S+1;
+ player.vy=Math.min(player.vy+.45,12);player.y+=player.vy;player.ground=false;
+ if(player.vy>=0&&(solidAt(player.x+3,player.y+player.h)||solidAt(player.x+player.w-3,player.y+player.h))){player.y=Math.floor((player.y+player.h)/S)*S-player.h;player.vy=0;player.ground=true}
+ if(player.vy<0&&(solidAt(player.x+3,player.y)||solidAt(player.x+player.w-3,player.y))){player.y=Math.floor(player.y/S)*S+S;player.vy=0}
+ player.x=Math.max(0,Math.min(cols*S-player.w,player.x));if(player.y>rows*S)makeWorld();
+ cam=Math.max(0,Math.min(cols*S-c.width,player.x-c.width*.42));
+}
+function draw(){
+ ctx.clearRect(0,0,c.width,c.height);
+ let sky=ctx.createLinearGradient(0,0,0,c.height);sky.addColorStop(0,'#70c9ff');sky.addColorStop(1,'#d9f4ff');ctx.fillStyle=sky;ctx.fillRect(0,0,c.width,c.height);
+ ctx.fillStyle='#fff9';for(let i=0;i<5;i++){let x=((i*210-cam*.2)%(c.width+150)+c.width+150)%(c.width+150)-50;ctx.beginPath();ctx.arc(x,70+i%2*45,22,0,7);ctx.arc(x+28,60+i%2*45,29,0,7);ctx.arc(x+58,72+i%2*45,21,0,7);ctx.fill()}
+ for(let x=0;x<cols;x++)for(let y=0;y<rows;y++){let b=world[x][y];if(!b)continue;let sx=x*S-cam,sy=y*S;if(sx<-S||sx>c.width)continue;
+ ctx.fillStyle=colors[b]||'#777';ctx.fillRect(sx,sy,S,S);ctx.strokeStyle='#0002';ctx.strokeRect(sx+.5,sy+.5,S-1,S-1);
+ if(b==='grass'){ctx.fillStyle='#8ae16b';ctx.fillRect(sx,sy,S,7)}
+ if(b==='stone'){ctx.fillStyle='#aab2bb';ctx.fillRect(sx+7,sy+10,5,4);ctx.fillRect(sx+25,sy+27,7,4)}
+ if(b==='wood'){ctx.fillStyle='#b9824b';ctx.fillRect(sx+12,sy,5,S)}
+ }
+ // player
+ let px=player.x-cam,py=player.y;ctx.fillStyle='#2563eb';ctx.fillRect(px,py+12,player.w,player.h-12);ctx.fillStyle='#f2c49b';ctx.fillRect(px+3,py,20,19);ctx.fillStyle='#263238';ctx.fillRect(px+7,py+7,4,4);ctx.fillRect(px+17,py+7,4,4);
+ ctx.fillStyle='#172554';ctx.fillRect(px+1,py+player.h-4,10,7);ctx.fillRect(px+16,py+player.h-4,10,7);
+ ctx.fillStyle='#10243acc';ctx.fillRect(12,12,280,36);ctx.fillStyle='white';ctx.font='bold 18px system-ui';ctx.fillText('Блок: '+({grass:'трава',dirt:'земля',stone:'камень'}[selected])+'  |  Мир свободный',22,36);
+}
+function loop(){update();draw();requestAnimationFrame(loop)}loop();
+})();
 </script></body></html>
